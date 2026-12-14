@@ -525,6 +525,65 @@ a { color: inherit; text-decoration: none; }
 .footer-links a:hover { color: var(--paper); }
 
 /* ------------------------------------------------------------------ */
+/* Legal Pages                                                         */
+/* ------------------------------------------------------------------ */
+
+.legal-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 4.5rem;
+}
+
+.legal-card {
+    background: var(--paper-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 2.75rem 3rem;
+}
+
+.legal-header {
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.legal-title {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    line-height: 1.15;
+    color: var(--ink);
+    margin-top: 0.75rem;
+}
+
+.legal-updated {
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+    margin-top: 0.4rem;
+}
+
+.legal-section + .legal-section {
+    margin-top: 1.75rem;
+}
+
+.legal-section h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 0.45rem;
+}
+
+.legal-section p {
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+    line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+    .legal-card { padding: 1.75rem 1.4rem; }
+    .legal-title { font-size: 1.85rem; }
+}
+
+/* ------------------------------------------------------------------ */
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
 

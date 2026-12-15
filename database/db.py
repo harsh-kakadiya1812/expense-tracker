@@ -98,3 +98,14 @@ def create_user(name, email, password):
         "SELECT id, name, email, password_hash, created_at FROM users WHERE id = ?",
         (cursor.lastrowid,),
     ).fetchone()
+
+
+def get_user_by_email(email):
+    """Returns a user row by email, or None if not found."""
+    db = get_db()
+    return db.execute(
+        "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
+        (email.lower(),),
+    ).fetchone()
+
+

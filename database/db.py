@@ -76,3 +76,25 @@ def seed_db():
         expenses
     )
     db.commit()
+
+
+def create_user(name, email, password):
+    """Creates a new user with a hashed password.
+
+    Returns the new user row, or None if the email is already registered.
+    """
+    db = get_db()
+    password_hash = generate_password_hash(password)
+    try:
+        cursor = db.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, password_hash),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        return None
+    return db.execute(
+        "SELECT id, name, email, password_hash, created_at FROM users WHERE id = ?",
+        (cursor.lastrowid,),
+    ).fetchone()

@@ -1,7 +1,18 @@
-from flask import Flask, render_template
-from database.db import get_db, init_db, seed_db
+import os
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    session,
+)
+from database.db import get_db, init_db, seed_db, create_user
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 
 with app.app_context():
     init_db()
@@ -17,8 +28,31 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not name or not email or not password or not confirm_password:
+            flash("All fields are required.", "error")
+            return render_template("register.html")
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "error")
+            return render_template("register.html")
+
+        user = create_user(name, email, password)
+        if user is None:
+            flash("Email already registered.", "error")
+            return render_template("register.html")
+
+        session["user_id"] = user["id"]
+        flash("Account created successfully. Welcome to Tracko!", "success")
+        return redirect(url_for("landing"))
+
     return render_template("register.html")
 
 

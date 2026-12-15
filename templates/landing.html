@@ -18,7 +18,9 @@
         on budget — without the spreadsheet headache.
     </p>
     <div class="hero-actions">
+        {% if not session.get("user_id") %}
         <a href="{{ url_for('register') }}" class="hero-btn">Create free account</a>
+        {% endif %}
         <a href="#features" class="hero-btn">See how it works</a>
     </div>
 
@@ -88,6 +90,7 @@
     </div>
 </section>
 
+{% if not session.get("user_id") %}
 <section class="cta-section">
     <div class="cta-inner">
         <h2 class="cta-title">Ready to take control?</h2>
@@ -95,5 +98,6 @@
         <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
     </div>
 </section>
+{% endif %}
 
 {% endblock %}

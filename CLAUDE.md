@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Description
 
-This is an educational expense tracker web application built using the Flask framework. It is designed to be developed incrementally, guiding students through the process of building a functional CRUD application with user authentication and database persistence.
+Tracko is an educational expense tracker web application built with Flask. It is developed incrementally, guiding students through building a CRUD app with user authentication and SQLite persistence.
 
 ## Architecture & Structure
 
 ```
-Tracko/
+expense-tracker/
 ├── app.py              # All routes — single file, no blueprints
 ├── database/
 │   └── db.py           # SQLite helpers: get_db(), init_db(), seed_db()
@@ -18,78 +18,66 @@ Tracko/
 │   └── *.html          # One template per page
 ├── static/
 │   ├── css/
-│   │   ├── style.css       # Global styles
-│   │   └── landing.css     # Landing-page-only styles
+│   │   └── style.css   # Global & page styles
 │   └── js/
-│       └── main.js         # Vanilla JS only
+│       └── main.js     # Vanilla JS only
 └── requirements.txt
 ```
+
 **Where things belong:**
-- New routes → `app.py` only, no blueprints
-- DB logic → `database/db.py` only, never inline in routes
+- New routes → `app.py` only (no blueprints)
+- DB logic → `database/db.py` only (never inline in routes)
 - New pages → new `.html` file extending `base.html`
-- Page-specific styles → new `.css` file, not inline `<style>` tags
+- Page-specific styles → `static/css/style.css` or a new `.css` file (no inline `<style>` tags)
 
 ### Route Status
-- **Implemented:** Core landing, auth-related templates (`/`, `/register`, `/login`, `/terms`, `/privacy`).
-- **Stubs:** Functional routes like `/logout`, `/profile`, and expense CRUD operations (`/expenses/*`) are currently placeholders and require implementation.
+- **Implemented:** `/`, `/register`, `/login`, `/terms`, `/privacy`.
+- **Stubs:** `/logout`, `/profile`, and expense CRUD routes (`/expenses/*`) are placeholders to be implemented in upcoming steps.
+- **Tests:** `tests/` does not exist yet; create it when adding `pytest` / `pytest-flask` tests.
 
 ## Commands
-```bash
+```powershell
 # Setup
 python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+.\venv\Scripts\Activate.ps1        
 pip install -r requirements.txt
 
 # Run dev server (port 5001)
-python app.py
+.\venv\Scripts\python.exe app.py
 
-# Run all tests
-pytest
-
-# Run a specific test file
-pytest tests/test_foo.py
-
-# Run a specific test by name
-pytest -k "test_name"
-
-# Run tests with output visible
-pytest -s
+# Run tests (once tests/ is created)
+.\venv\Scripts\pytest.exe
+.\venv\Scripts\pytest.exe tests\test_foo.py
+.\venv\Scripts\pytest.exe -k "test_name"
+.\venv\Scripts\pytest.exe -s
 ```
 
 ## Code Style & Guidelines
 
-- **Flask Idioms:** Use standard Flask patterns (blueprints if the app grows, explicit template rendering).
-- **Conciseness:** Keep route logic slim; delegate business logic to services or database modules.
+- **Flask Idioms:** Use explicit `render_template()` / `url_for()` calls and `abort()` for HTTP errors (never bare `"error string"` returns).
+- **Slim Routes:** Keep route functions single-responsibility — validate input, call `database/db.py` helpers, render template or redirect.
 - **Naming:** Follow Python PEP 8 conventions.
-- Error handling: use `abort()` for HTTP errors, not bare `return "error string"`
-- Route functions: one responsibility only — fetch data, render template, done
-- DB queries: always use parameterized queries (`?` placeholders) — never f-strings in SQL
+- **SQL Safety:** Always use parameterized queries (`?` placeholders) — never f-strings in SQL.
 
+## Auth & Security
+
+- **Passwords:** Hash and verify passwords with `werkzeug.security` (`generate_password_hash` / `check_password_hash`).
+- **Sessions:** Track logged-in state with Flask `session`; configure `app.secret_key` from `os.environ.get("SECRET_KEY")` with a local dev fallback.
+- **Ownership Checks:** `/expenses/<id>/edit` and `/expenses/<id>/delete` must verify the expense belongs to the currently logged-in user before modifying or deleting it.
 
 ## Warnings & Constraints
 
-- **Do NOT commit credentials:** Ensure no secrets or API keys are ever committed to the repository.
-- **Avoid Over-Engineering:** Keep the implementation simple; follow the project's step-by-step evolution (e.g., placeholder implementations).
-- **Environment:** Be mindful of the local environment settings in `venv/`.
-- **Never use raw string returns for stub routes** once a step is implemented — always render a template
-- **Never hardcode URLs** in templates — always use `url_for()`
-- **Never put DB logic in route functions** — it belongs in `database/db.py`
-- **Never install new packages** mid-feature without flagging it — keep `requirements.txt` in sync
-- **Never use JS frameworks** — the frontend is intentionally vanilla
-- **`database/db.py` is currently empty** — do not assume helpers exist until the step that implements them
-- **FK enforcement is manual** — SQLite foreign keys are off by default; `get_db()` must run `PRAGMA foreign_keys = ON` on every connection
-- The app runs on **port 5001**, not the Flask default 5000 — don't change this
+- **Do NOT commit credentials:** Never commit secrets, `.env` files, or API keys.
+- **Avoid Over-Engineering:** Keep implementations simple and aligned with the step-by-step structure.
+- **Never hardcode URLs** in templates — always use `url_for()`.
+- **Never install new packages** without flagging it — keep `requirements.txt` in sync.
+- **Never use JS frameworks** — the frontend is intentionally vanilla HTML/CSS/JS.
+- **`database/db.py` is currently a stub** — do not assume helpers exist until Step 1 is implemented.
+- **SQLite foreign keys:** Off by default; `get_db()` must run `PRAGMA foreign_keys = ON` on every connection.
+- **Port:** The app runs on **port 5001** (not 5000) — do not change this.
 
 ## Subagent Policy
 
-- **Autonomy:** Use subagents for independent tasks (e.g., refactoring specific modules, researching library usage) but maintain overall control.
-- **Scope:** Clearly define the task scope when spawning a subagent to prevent drift.
-- **Verification:** Always review subagent outputs before committing changes or finalizing tasks.
-- Always use a builtin explore subagent for codebase exploration 
-  before implementing any new feature
-- Always use a subagent to verify test results 
-  after any implementation
-- When asked to plan, delegate codebase research 
-  to a subagent before presenting the plan
-- always use a builtin plan subagent in plan mode
+- **Explore:** Use a builtin Explore subagent for broad multi-file searches or when entering Plan Mode; read known files directly.
+- **Testing & Verification:** Run `pytest` directly for quick checks; use a subagent for larger multi-file reviews or noisy test runs.
+- **Scope & Review:** Give subagents a clear scope and review their output before committing or finalizing.

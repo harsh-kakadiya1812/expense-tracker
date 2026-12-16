@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Expense — Tracko{% endblock %}
+
+{% block content %}
+<section class="expense-form-section">
+    <div class="expense-form-container">
+        <div class="expense-form-header">
+            <h1 class="expense-form-title">Edit expense</h1>
+            <p class="expense-form-subtitle">Update the amount, category, date, or note.</p>
+        </div>
+
+        <div class="expense-form-card">
+            {% set form_action = url_for('edit_expense', id=expense['id']) %}
+            {% set default_date = expense['date'] %}
+            {% set submit_label = "Save changes" %}
+            {% include "_expense_form.html" %}
+        </div>
+    </div>
+</section>
+{% endblock %}

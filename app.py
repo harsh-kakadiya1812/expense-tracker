@@ -74,6 +74,32 @@ def _validate_expense_form(form):
     }, None
 
 
+def _parse_profile_date_filters(args):
+    """Parses and validates optional start_date and end_date query params."""
+    raw_start = args.get("start_date", "").strip()
+    raw_end = args.get("end_date", "").strip()
+
+    parsed_start = None
+    parsed_end = None
+
+    try:
+        if raw_start:
+            parsed_start = date.fromisoformat(raw_start)
+        if raw_end:
+            parsed_end = date.fromisoformat(raw_end)
+    except ValueError:
+        return None, None, "Please enter valid dates in YYYY-MM-DD format."
+
+    if parsed_start and parsed_end and parsed_start > parsed_end:
+        return None, None, "Start date cannot be after end date."
+
+    return (
+        parsed_start.isoformat() if parsed_start else None,
+        parsed_end.isoformat() if parsed_end else None,
+        None,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
@@ -153,8 +179,22 @@ def profile():
         flash("Please sign in again.", "error")
         return redirect(url_for("login"))
 
-    summary = get_user_expense_summary(user["id"])
-    return render_template("profile.html", user=user, summary=summary)
+    start_date, end_date, filter_error = _parse_profile_date_filters(request.args)
+    if filter_error:
+        flash(filter_error, "error")
+
+    summary = get_user_expense_summary(
+        user["id"],
+        start_date=start_date,
+        end_date=end_date,
+    )
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=summary,
+        start_date=start_date or "",
+        end_date=end_date or "",
+    )
 
 
 @app.route("/terms")

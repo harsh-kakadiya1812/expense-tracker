@@ -129,25 +129,38 @@ def get_user_by_id(user_id):
     ).fetchone()
 
 
-def get_user_expense_summary(user_id):
+def get_user_expense_summary(user_id, start_date=None, end_date=None):
     """Returns summary stats, recent transactions, and category breakdown for a user."""
     db = get_db()
+    where_clause = "WHERE user_id = ?"
+    params = [user_id]
+
+    if start_date:
+        where_clause += " AND date >= ?"
+        params.append(start_date)
+
+    if end_date:
+        where_clause += " AND date <= ?"
+        params.append(end_date)
+
+    query_params = tuple(params)
+
     totals = db.execute(
-        "SELECT COUNT(*) AS total_count, COALESCE(SUM(amount), 0) AS total_spent FROM expenses WHERE user_id = ?",
-        (user_id,),
+        f"SELECT COUNT(*) AS total_count, COALESCE(SUM(amount), 0) AS total_spent FROM expenses {where_clause}",
+        query_params,
     ).fetchone()
     total_count = totals["total_count"]
     total_spent = float(totals["total_spent"] or 0)
 
     cat_rows = db.execute(
-        """
+        f"""
         SELECT category, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total
         FROM expenses
-        WHERE user_id = ?
+        {where_clause}
         GROUP BY category
         ORDER BY total DESC, category ASC
         """,
-        (user_id,),
+        query_params,
     ).fetchall()
 
     categories = []
@@ -164,14 +177,14 @@ def get_user_expense_summary(user_id):
         )
 
     recent_transactions = db.execute(
-        """
+        f"""
         SELECT id, amount, category, date, description
         FROM expenses
-        WHERE user_id = ?
+        {where_clause}
         ORDER BY date DESC, id DESC
         LIMIT 5
         """,
-        (user_id,),
+        query_params,
     ).fetchall()
 
     return {

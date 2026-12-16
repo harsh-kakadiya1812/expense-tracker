@@ -18,7 +18,10 @@
         on budget — without the spreadsheet headache.
     </p>
     <div class="hero-actions">
-        {% if not session.get("user_id") %}
+        {% if session.get("user_id") %}
+        <a href="{{ url_for('add_expense') }}" class="hero-btn">+ Add expense</a>
+        <a href="{{ url_for('profile') }}" class="hero-btn">Profile</a>
+        {% else %}
         <a href="{{ url_for('register') }}" class="hero-btn">Create free account</a>
         {% endif %}
         <a href="#features" class="hero-btn">See how it works</a>

@@ -109,3 +109,136 @@ def get_user_by_email(email):
     ).fetchone()
 
 
+EXPENSE_CATEGORIES = (
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
+)
+
+
+def get_user_by_id(user_id):
+    """Returns a user row by id, or None if not found."""
+    db = get_db()
+    return db.execute(
+        "SELECT id, name, email, password_hash, created_at FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+
+
+def get_user_expense_summary(user_id):
+    """Returns summary stats, recent transactions, and category breakdown for a user."""
+    db = get_db()
+    totals = db.execute(
+        "SELECT COUNT(*) AS total_count, COALESCE(SUM(amount), 0) AS total_spent FROM expenses WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    total_count = totals["total_count"]
+    total_spent = float(totals["total_spent"] or 0)
+
+    cat_rows = db.execute(
+        """
+        SELECT category, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total
+        FROM expenses
+        WHERE user_id = ?
+        GROUP BY category
+        ORDER BY total DESC, category ASC
+        """,
+        (user_id,),
+    ).fetchall()
+
+    categories = []
+    for row in cat_rows:
+        cat_total = float(row["total"] or 0)
+        percent = (cat_total / total_spent * 100) if total_spent > 0 else 0.0
+        categories.append(
+            {
+                "category": row["category"],
+                "count": row["count"],
+                "total": cat_total,
+                "percent": percent,
+            }
+        )
+
+    recent_transactions = db.execute(
+        """
+        SELECT id, amount, category, date, description
+        FROM expenses
+        WHERE user_id = ?
+        ORDER BY date DESC, id DESC
+        LIMIT 5
+        """,
+        (user_id,),
+    ).fetchall()
+
+    return {
+        "total_count": total_count,
+        "total_spent": total_spent,
+        "top_category": categories[0]["category"] if categories else None,
+        "recent_transactions": recent_transactions,
+        "categories": categories,
+    }
+
+
+def get_expenses_by_user(user_id, category=None, search=None):
+    """Returns all expenses for a user, optionally filtered by category and description."""
+    db = get_db()
+    query = (
+        "SELECT id, user_id, amount, category, date, description, created_at "
+        "FROM expenses WHERE user_id = ?"
+    )
+    params = [user_id]
+
+    if category and category != "All":
+        query += " AND category = ?"
+        params.append(category)
+
+    if search:
+        query += " AND (LOWER(COALESCE(description, '')) LIKE ? OR LOWER(category) LIKE ?)"
+        term = f"%{search.lower()}%"
+        params.extend([term, term])
+
+    query += " ORDER BY date DESC, id DESC"
+    return db.execute(query, params).fetchall()
+
+
+def get_expense_by_id(expense_id):
+    """Returns a single expense row by id, or None if not found."""
+    db = get_db()
+    return db.execute(
+        "SELECT id, user_id, amount, category, date, description, created_at FROM expenses WHERE id = ?",
+        (expense_id,),
+    ).fetchone()
+
+
+def create_expense(user_id, amount, category, date, description):
+    """Inserts a new expense and returns the created row."""
+    db = get_db()
+    cursor = db.execute(
+        "INSERT INTO expenses (user_id, amount, category, date, description) VALUES (?, ?, ?, ?, ?)",
+        (user_id, amount, category, date, description or None),
+    )
+    db.commit()
+    return get_expense_by_id(cursor.lastrowid)
+
+
+def update_expense(expense_id, amount, category, date, description):
+    """Updates an existing expense row."""
+    db = get_db()
+    db.execute(
+        "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? WHERE id = ?",
+        (amount, category, date, description or None, expense_id),
+    )
+    db.commit()
+
+
+def delete_expense(expense_id):
+    """Deletes an expense row by id."""
+    db = get_db()
+    db.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    db.commit()
+
+

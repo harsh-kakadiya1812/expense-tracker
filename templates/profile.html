@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Profile — Tracko{% endblock %}
+
+{% block content %}
+
+<section class="profile-section">
+    <div class="profile-container">
+
+        <div class="profile-header-card">
+            <div>
+                <h1 class="profile-title">{{ user["name"] }}</h1>
+                <p class="profile-email">{{ user["email"] }}</p>
+            </div>
+            <div class="profile-member-since">
+                <span class="profile-label">Member since</span>
+                <span class="profile-value profile-tabular">{{ user["created_at"][:10] }}</span>
+            </div>
+        </div>
+
+        <div class="profile-stats">
+            <div class="profile-stat-card">
+                <span class="profile-label">Total expenses</span>
+                <span class="profile-stat-value profile-tabular">{{ summary["total_count"] }}</span>
+            </div>
+            <div class="profile-stat-card">
+                <span class="profile-label">Total amount spent</span>
+                <span class="profile-stat-value profile-tabular">₹{{ "%.2f"|format(summary["total_spent"]) }}</span>
+            </div>
+            <div class="profile-stat-card">
+                <span class="profile-label">Top category</span>
+                <span class="profile-stat-value">{{ summary["top_category"] or "—" }}</span>
+            </div>
+        </div>
+
+        <div class="profile-card">
+            <div class="profile-card-header">
+                <h2 class="profile-card-title">Recent Transactions</h2>
+                <a href="{{ url_for('expenses') }}" class="profile-card-link">View all</a>
+            </div>
+            {% if summary["recent_transactions"] %}
+            <div class="profile-tx-table">
+                <div class="profile-tx-header">
+                    <span>Description</span>
+                    <span>Category</span>
+                    <span>Date</span>
+                    <span class="profile-tx-amount-col">Amount</span>
+                </div>
+                {% for tx in summary["recent_transactions"] %}
+                <div class="profile-tx-row">
+                    <span class="profile-tx-desc">{{ tx["description"] or tx["category"] }}</span>
+                    <span><span class="profile-tx-cat">{{ tx["category"] }}</span></span>
+                    <span class="profile-tx-date profile-tabular">{{ tx["date"] }}</span>
+                    <span class="profile-tx-amount profile-tabular">-₹{{ "%.2f"|format(tx["amount"]) }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="profile-empty">No expenses recorded yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="profile-card">
+            <h2 class="profile-card-title">Spending by Category</h2>
+            {% if summary["categories"] %}
+            <div class="profile-categories">
+                {% for cat in summary["categories"] %}
+                <div class="profile-category-row">
+                    <div class="profile-category-meta">
+                        <span class="profile-category-name">{{ cat["category"] }}</span>
+                        <span class="profile-category-count">{{ cat["count"] }} expense{% if cat["count"] != 1 %}s{% endif %}</span>
+                    </div>
+                    <div class="profile-category-bar-track">
+                        <div class="profile-category-bar-fill" style="width: {{ cat['percent'] }}%"></div>
+                    </div>
+                    <div class="profile-category-values">
+                        <span class="profile-category-total profile-tabular">₹{{ "%.2f"|format(cat["total"]) }}</span>
+                        <span class="profile-category-percent profile-tabular">{{ "%.1f"|format(cat["percent"]) }}%</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="profile-empty">Add an expense to see your spending breakdown by category.</p>
+            {% endif %}
+        </div>
+
+    </div>
+</section>
+
+{% endblock %}

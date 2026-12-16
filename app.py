@@ -1,4 +1,5 @@
 import os
+from datetime import date
 
 from flask import (
     Flask,
@@ -8,9 +9,24 @@ from flask import (
     url_for,
     flash,
     session,
+    abort,
 )
 from werkzeug.security import check_password_hash
-from database.db import get_db, init_db, seed_db, create_user, get_user_by_email
+from database.db import (
+    EXPENSE_CATEGORIES,
+    get_db,
+    init_db,
+    seed_db,
+    create_user,
+    get_user_by_email,
+    get_user_by_id,
+    get_user_expense_summary,
+    get_expenses_by_user,
+    get_expense_by_id,
+    create_expense,
+    update_expense,
+    delete_expense as db_delete_expense,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
@@ -18,6 +34,44 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-producti
 with app.app_context():
     init_db()
     seed_db()
+
+
+# ------------------------------------------------------------------ #
+# Helpers                                                             #
+# ------------------------------------------------------------------ #
+
+def _validate_expense_form(form):
+    """Validates expense form inputs and returns (cleaned_data, error_message)."""
+    raw_amount = form.get("amount", "").strip()
+    category = form.get("category", "").strip()
+    expense_date = form.get("date", "").strip()
+    description = form.get("description", "").strip()
+
+    try:
+        amount = float(raw_amount)
+    except (TypeError, ValueError):
+        return None, "Please enter a valid numeric amount."
+
+    if amount <= 0:
+        return None, "Amount must be greater than zero."
+
+    if category not in EXPENSE_CATEGORIES:
+        return None, "Please select a valid category."
+
+    try:
+        date.fromisoformat(expense_date)
+    except ValueError:
+        return None, "Please enter a valid date."
+
+    if len(description) > 120:
+        return None, "Description must be 120 characters or fewer."
+
+    return {
+        "amount": round(amount, 2),
+        "category": category,
+        "date": expense_date,
+        "description": description,
+    }, None
 
 
 # ------------------------------------------------------------------ #
@@ -86,6 +140,23 @@ def logout():
     return redirect(url_for("landing"))
 
 
+@app.route("/profile")
+def profile():
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to view your profile.", "error")
+        return redirect(url_for("login"))
+
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        flash("Please sign in again.", "error")
+        return redirect(url_for("login"))
+
+    summary = get_user_expense_summary(user["id"])
+    return render_template("profile.html", user=user, summary=summary)
+
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -97,27 +168,126 @@ def privacy():
 
 
 # ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
+# Expense routes                                                      #
 # ------------------------------------------------------------------ #
 
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
+@app.route("/expenses")
+def expenses():
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to view your expenses.", "error")
+        return redirect(url_for("login"))
+
+    selected_category = request.args.get("category", "All").strip() or "All"
+    search = request.args.get("q", "").strip()
+    items = get_expenses_by_user(user_id, category=selected_category, search=search)
+    total_filtered = sum(float(item["amount"]) for item in items)
+
+    return render_template(
+        "expenses.html",
+        expenses=items,
+        categories=EXPENSE_CATEGORIES,
+        selected_category=selected_category,
+        search=search,
+        total_filtered=total_filtered,
+    )
 
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to add an expense.", "error")
+        return redirect(url_for("login"))
+
+    today_str = date.today().isoformat()
+    if request.method == "POST":
+        cleaned, error = _validate_expense_form(request.form)
+        if error:
+            flash(error, "error")
+            return render_template(
+                "add_expense.html",
+                categories=EXPENSE_CATEGORIES,
+                form_data=request.form,
+                today=today_str,
+            )
+
+        create_expense(
+            user_id,
+            cleaned["amount"],
+            cleaned["category"],
+            cleaned["date"],
+            cleaned["description"],
+        )
+        flash("Expense added.", "success")
+        return redirect(url_for("expenses"))
+
+    return render_template(
+        "add_expense.html",
+        categories=EXPENSE_CATEGORIES,
+        form_data={},
+        today=today_str,
+    )
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to edit an expense.", "error")
+        return redirect(url_for("login"))
+
+    expense = get_expense_by_id(id)
+    if expense is None:
+        abort(404)
+    if expense["user_id"] != user_id:
+        abort(403)
+
+    if request.method == "POST":
+        cleaned, error = _validate_expense_form(request.form)
+        if error:
+            flash(error, "error")
+            return render_template(
+                "edit_expense.html",
+                expense=expense,
+                categories=EXPENSE_CATEGORIES,
+                form_data=request.form,
+            )
+
+        update_expense(
+            id,
+            cleaned["amount"],
+            cleaned["category"],
+            cleaned["date"],
+            cleaned["description"],
+        )
+        flash("Expense updated.", "success")
+        return redirect(url_for("expenses"))
+
+    return render_template(
+        "edit_expense.html",
+        expense=expense,
+        categories=EXPENSE_CATEGORIES,
+        form_data=dict(expense),
+    )
 
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Please sign in to delete an expense.", "error")
+        return redirect(url_for("login"))
+
+    expense = get_expense_by_id(id)
+    if expense is None:
+        abort(404)
+    if expense["user_id"] != user_id:
+        abort(403)
+
+    db_delete_expense(id)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("expenses"))
 
 
 if __name__ == "__main__":

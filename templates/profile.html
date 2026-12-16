@@ -18,6 +18,37 @@
             </div>
         </div>
 
+        <form method="GET" action="{{ url_for('profile') }}" class="profile-filters" aria-label="Filter profile summary by date">
+            <div class="profile-filter-field">
+                <label for="profile-start-date" class="profile-filter-label">Start date</label>
+                <input
+                    type="date"
+                    id="profile-start-date"
+                    name="start_date"
+                    value="{{ start_date }}"
+                    class="form-input"
+                >
+            </div>
+
+            <div class="profile-filter-field">
+                <label for="profile-end-date" class="profile-filter-label">End date</label>
+                <input
+                    type="date"
+                    id="profile-end-date"
+                    name="end_date"
+                    value="{{ end_date }}"
+                    class="form-input"
+                >
+            </div>
+
+            <div class="profile-filter-actions">
+                <button type="submit" class="profile-filter-btn">Apply</button>
+                {% if start_date or end_date %}
+                    <a href="{{ url_for('profile') }}" class="profile-clear-link">Reset</a>
+                {% endif %}
+            </div>
+        </form>
+
         <div class="profile-stats">
             <div class="profile-stat-card">
                 <span class="profile-label">Total expenses</span>
@@ -56,7 +87,7 @@
                 {% endfor %}
             </div>
             {% else %}
-            <p class="profile-empty">No expenses recorded yet.</p>
+            <p class="profile-empty">{% if start_date or end_date %}No expenses found for the selected date range.{% else %}No expenses recorded yet.{% endif %}</p>
             {% endif %}
         </div>
 
@@ -81,7 +112,7 @@
                 {% endfor %}
             </div>
             {% else %}
-            <p class="profile-empty">Add an expense to see your spending breakdown by category.</p>
+            <p class="profile-empty">{% if start_date or end_date %}No category spending found for the selected date range.{% else %}Add an expense to see your spending breakdown by category.{% endif %}</p>
             {% endif %}
         </div>
 
